@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管理者ページ — 予約一覧</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f1a;
+    --surface: #1a1a2e;
+    --surface2: #22223a;
+    --surface3: #2a2a45;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #f0eff8;
+    --text2: #9896b0;
+    --text3: #5e5c78;
+    --accent: #b0ff4e;
+    --accent-dim: rgba(176,255,78,0.12);
+    --danger: #ff6b6b;
+    --warning: #ffb347;
+    --radius: 8px;
+    --radius-sm: 4px;
+  }
+
+  body {
+    font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+  }
+
+  /* ヘッダー */
+  .header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 0 2rem; display: flex; align-items: center;
+    justify-content: space-between; height: 56px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-logo { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; color: var(--text); }
+  .header-badge {
+    font-size: 10px; font-weight: 600;
+    background: var(--accent-dim); color: var(--accent);
+    padding: 3px 8px; border-radius: 99px; letter-spacing: 0.04em;
+  }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+
+  /* メイン */
+  .main { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  /* 統計カード */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px; margin-bottom: 1.75rem;
+  }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1rem 1.25rem;
+  }
+  .stat-label { font-size: 11px; color: var(--text2); font-weight: 500; margin-bottom: 6px; }
+  .stat-value { font-size: 26px; font-weight: 700; color: var(--text); }
+  .stat-value.accent { color: var(--accent); }
+
+  /* GAS URL設定 */
+  .setup-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.75rem;
+  }
+  .setup-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 1rem; }
+  .url-row { display: flex; gap: 8px; }
+  .url-field {
+    flex: 1; padding: 9px 12px; font-size: 13px; font-family: monospace;
+    background: var(--surface2); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none;
+    transition: border-color 0.15s;
+  }
+  .url-field:focus { border-color: var(--accent); }
+  .url-status { font-size: 12px; margin-top: 6px; }
+  .url-status.ok { color: var(--accent); }
+  .url-status.ng { color: var(--danger); }
+
+  /* ツールバー */
+  .toolbar {
+    display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap; margin-bottom: 1rem;
+  }
+  .search-wrap { position: relative; flex: 1; min-width: 200px; }
+  .search-wrap svg {
+    position: absolute; left: 10px; top: 50%;
+    transform: translateY(-50%); opacity: 0.4;
+  }
+  .search-input {
+    width: 100%; padding: 8px 12px 8px 34px; font-size: 13px;
+    font-family: inherit; background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none;
+    transition: border-color 0.15s;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--text3); }
+
+  .filter-select {
+    padding: 8px 30px 8px 12px; font-size: 13px; font-family: inherit;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    outline: none; cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%239896b0' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 14px; font-size: 13px; font-family: inherit; font-weight: 500;
+    border-radius: var(--radius-sm); cursor: pointer;
+    border: 1px solid var(--border2); background: var(--surface);
+    color: var(--text2); transition: all 0.15s; white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface2); color: var(--text); }
+  .btn.primary {
+    background: #ffffff; color: #0f0f1a;
+    border-color: #ffffff; font-weight: 600;
+  }
+  .btn.primary:hover { background: var(--accent); border-color: var(--accent); }
+
+  /* テーブル */
+  .table-wrap {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--surface2); }
+  th {
+    text-align: left; padding: 10px 14px;
+    font-size: 11px; font-weight: 600; color: var(--text2);
+    letter-spacing: 0.04em; white-space: nowrap;
+    border-bottom: 1px solid var(--border); cursor: pointer; user-select: none;
+  }
+  th:hover { color: var(--text); }
+  th.sorted { color: var(--accent); }
+  td {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    color: var(--text); vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); cursor: pointer; }
+
+  .receipt-no {
+    font-family: monospace; font-size: 12px;
+    color: var(--accent); letter-spacing: 0.04em;
+  }
+
+  .course-badge {
+    display: inline-block; font-size: 11px; font-weight: 500;
+    padding: 3px 8px; border-radius: 99px; white-space: nowrap;
+  }
+  .badge-vocal-online { background: var(--accent-dim); color: var(--accent); }
+  .badge-vocal-face   { background: rgba(78,203,141,0.12); color: #4ecb8d; }
+  .badge-dance        { background: rgba(255,179,71,0.12); color: var(--warning); }
+  .badge-vocal-dance  { background: rgba(255,107,107,0.12); color: var(--danger); }
+
+  .empty-state {
+    text-align: center; padding: 3rem 0;
+    color: var(--text3); font-size: 14px;
+  }
+  .loading-wrap { text-align: center; padding: 3rem 0; color: var(--text2); }
+  .loading-spinner {
+    width: 32px; height: 32px; border: 2px solid var(--border2);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.7s linear infinite; margin: 0 auto 1rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* 詳細モーダル */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+    display: none; align-items: center; justify-content: center;
+    z-index: 100; padding: 1rem;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 12px; padding: 1.75rem;
+    width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between;
+    align-items: center; margin-bottom: 1.25rem;
+  }
+  .modal-title { font-size: 16px; font-weight: 600; }
+  .modal-close {
+    background: none; border: none; color: var(--text2);
+    cursor: pointer; font-size: 20px; line-height: 1; padding: 2px;
+  }
+  .modal-close:hover { color: var(--text); }
+  .detail-row {
+    display: flex; gap: 12px; padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-label { font-size: 11px; color: var(--text2); min-width: 130px; padding-top: 1px; }
+  .detail-value { font-size: 13px; color: var(--text); flex: 1; word-break: break-all; }
+  .detail-receipt { font-family: monospace; color: var(--accent); font-size: 14px; font-weight: 600; }
+
+  @media (max-width: 640px) {
+    .header { padding: 0 1rem; }
+    .main { padding: 1rem; }
+    .stats-grid { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <span class="header-logo">ADMIN</span>
+    <span class="header-badge">管理者専用</span>
+  </div>
+  <div class="header-right">
+    <button class="btn" onclick="loadData()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.29"/></svg>
+      更新
+    </button>
+    <button class="btn primary" onclick="downloadCSV()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      CSVダウンロード
+    </button>
+  </div>
+</header>
+
+<main class="main">
+
+  <!-- GAS URL設定 -->
+  <div class="setup-card" id="setup-card">
+    <h3>⚙️ Google Apps Script URL を設定してください</h3>
+    <div class="url-row">
+      <input class="url-field" type="url" id="admin-gas-url"
+        placeholder="https://script.google.com/macros/s/...">
+      <button class="btn primary" onclick="saveAndLoad()">保存して読み込む</button>
+    </div>
+    <div class="url-status" id="admin-url-status"></div>
+  </div>
+
+  <!-- 統計 -->
+  
+  <!-- 月別予約カレンダー -->
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.75rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;flex-wrap:wrap;gap:8px">
+      <span style="font-size:13px;font-weight:600;color:var(--text2);letter-spacing:0.06em;text-transform:uppercase">月別予約カレンダー</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button onclick="calPrev()" style="font-family:inherit;width:32px;height:32px;border-radius:2px;border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='var(--surface)'">‹</button>
+        <span style="font-size:15px;font-weight:500;color:var(--text);min-width:120px;text-align:center" id="cal-month-label"></span>
+        <button onclick="calNext()" style="font-family:inherit;width:32px;height:32px;border-radius:2px;border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='var(--surface)'">›</button>
+        <button onclick="calToday()" style="font-family:inherit;font-size:11px;font-weight:600;padding:5px 12px;border-radius:2px;border:1px solid rgba(176,255,78,0.4);background:transparent;color:#b0ff4e;cursor:pointer" onmouseover="this.style.background='rgba(176,255,78,0.1)'" onmouseout="this.style.background='transparent'">今月</button>
+      </div>
+    </div>
+    <div id="admin-calendar"></div>
+    <div style="display:flex;gap:1rem;margin-top:0.75rem;font-size:11px;color:var(--text3)">
+      <div style="display:flex;align-items:center;gap:5px"><div style="width:12px;height:12px;border-radius:2px;background:rgba(176,255,78,0.2);border:1px solid rgba(176,255,78,0.4)"></div>予約あり</div>
+      <div style="display:flex;align-items:center;gap:5px"><div style="width:12px;height:12px;border-radius:2px;background:rgba(255,107,107,0.12);border:1px solid rgba(255,107,107,0.3)"></div>キャンセル含む</div>
+    </div>
+  </div>
+
+
+  <!-- 不可日時設定 -->
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.75rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;flex-wrap:wrap;gap:8px">
+      <span style="font-size:13px;font-weight:600;color:var(--text2);letter-spacing:0.06em;text-transform:uppercase">不可日時設定</span>
+      <button onclick="loadBlockedSlots()" style="font-family:inherit;font-size:11px;font-weight:600;padding:5px 12px;border-radius:2px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='var(--surface)'">更新</button>
+    </div>
+
+    <!-- タブ切替 -->
+    <div style="display:flex;gap:4px;margin-bottom:1.25rem">
+      <button onclick="setBlockTab('day')" id="block-tab-day" style="font-family:inherit;font-size:12px;font-weight:600;padding:7px 16px;border-radius:2px;border:none;background:#b0ff4e;color:#131315;cursor:pointer;transition:all 0.15s">終日ブロック</button>
+      <button onclick="setBlockTab('slot')" id="block-tab-slot" style="font-family:inherit;font-size:12px;font-weight:600;padding:7px 16px;border-radius:2px;border:none;background:var(--surface2);color:var(--text2);cursor:pointer;transition:all 0.15s">時間帯ブロック</button>
+    </div>
+
+    <!-- 終日ブロック -->
+    <div id="block-panel-day">
+      <div style="display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap">
+        <input type="date" id="block-day-input" style="padding:8px 12px;font-size:13px;font-family:inherit;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:2px;outline:none;color-scheme:dark">
+        <input type="text" id="block-day-reason" placeholder="理由（任意）例：定休日" style="flex:1;min-width:150px;padding:8px 12px;font-size:13px;font-family:inherit;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:2px;outline:none">
+        <button onclick="addBlockedDay()" style="font-family:inherit;font-size:12px;font-weight:700;padding:8px 18px;border-radius:2px;border:none;background:#ffffff;color:#131315;cursor:pointer;white-space:nowrap" onmouseover="this.style.background='#b0ff4e'" onmouseout="this.style.background='#ffffff'">追加</button>
+      </div>
+    </div>
+
+    <!-- 時間帯ブロック -->
+    <div id="block-panel-slot" style="display:none">
+      <div style="display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;align-items:center">
+        <input type="date" id="block-slot-date" style="padding:8px 12px;font-size:13px;font-family:inherit;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:2px;outline:none;color-scheme:dark">
+        <select id="block-slot-time" style="padding:8px 28px 8px 12px;font-size:13px;font-family:inherit;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:2px;outline:none;-webkit-appearance:none;cursor:pointer"></select>
+        <input type="text" id="block-slot-reason" placeholder="理由（任意）" style="flex:1;min-width:120px;padding:8px 12px;font-size:13px;font-family:inherit;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:2px;outline:none">
+        <button onclick="addBlockedSlot()" style="font-family:inherit;font-size:12px;font-weight:700;padding:8px 18px;border-radius:2px;border:none;background:#ffffff;color:#131315;cursor:pointer;white-space:nowrap" onmouseover="this.style.background='#b0ff4e'" onmouseout="this.style.background='#ffffff'">追加</button>
+      </div>
+    </div>
+
+    <!-- 設定済み一覧 -->
+    <div id="blocked-list" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto">
+      <div style="font-size:12px;color:var(--text3);text-align:center;padding:1rem">読み込み中...</div>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">総登録数</div>
+      <div class="stat-value accent" id="stat-total">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">本日</div>
+      <div class="stat-value" id="stat-today">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ボーカル（オンライン）</div>
+      <div class="stat-value" id="stat-c1">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ボーカル（対面）</div>
+      <div class="stat-value" id="stat-c2">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ダンス</div>
+      <div class="stat-value" id="stat-c3">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ボーカル＆ダンス</div>
+      <div class="stat-value" id="stat-c4">—</div>
+    </div>
+  </div>
+
+  <!-- ツールバー -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input class="search-input" type="text" id="search-input"
+        placeholder="名前・受付番号・メール・電話番号で検索…" oninput="renderTable()">
+    </div>
+    <select class="filter-select" id="filter-course" onchange="renderTable()">
+      <option value="">すべてのコース</option>
+      <option value="ボーカル（オンライン）">ボーカル（オンライン）</option>
+      <option value="ボーカル（対面）">ボーカル（対面）</option>
+      <option value="ダンス">ダンス</option>
+      <option value="ボーカル＆ダンス">ボーカル＆ダンス</option>
+    </select>
+    <input type="date" id="filter-date" onchange="renderTable()"
+      style="padding:8px 12px;font-size:13px;font-family:inherit;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);outline:none;cursor:pointer;transition:border-color 0.15s;color-scheme:dark;"
+      title="面談日で絞り込み">
+    <button class="btn" onclick="clearDateFilter()" id="btn-clear-date" style="display:none">
+      ✕ 日付解除
+    </button>
+  </div>
+
+  <!-- テーブル -->
+  <div class="table-wrap">
+    <div id="table-area">
+      <div class="loading-wrap" id="init-msg">
+        <div style="color:var(--text2);font-size:14px">URLを設定するとデータが表示されます</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- 詳細モーダル -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">詳細</span>
+      <button class="modal-close" onclick="document.getElementById('modal').classList.remove('open')">✕</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+const GAS_KEY = 'gasUrl';
+const GAS_URL_FIXED = 'https://script.google.com/macros/s/AKfycbzrkZ992B4Xtjyo2x595RzxvMm307JN4aFyDuDr21MTi-hv_xHRGaecPuMwSndGPx11Ww/exec';
+localStorage.setItem(GAS_KEY, GAS_URL_FIXED);
+let allRecords = [];
+let sortKey = '受付日時';
+let sortAsc = false;
+
+const courseClassMap = {
+  'ボーカル（オンライン）': 'badge-vocal-online',
+  'ボーカル（対面）':       'badge-vocal-face',
+  'ダンス':                 'badge-dance',
+  'ボーカル＆ダンス':       'badge-vocal-dance',
+  '보컬（온라인）':         'badge-vocal-online',
+  '보컬（대면）':           'badge-vocal-face',
+  '댄스':                   'badge-dance',
+  '보컬＆댄스':             'badge-vocal-dance',
+};
+
+function init() {
+  const url = localStorage.getItem(GAS_KEY);
+  if (url) {
+    document.getElementById('admin-gas-url').value = url;
+    document.getElementById('admin-url-status').textContent = '✓ URLが設定されています';
+    document.getElementById('admin-url-status').className = 'url-status ok';
+    loadData();
+    loadBlockedSlots();
+  }
+  initBlockTimeSelect();
+}
+
+function saveAndLoad() {
+  const url = document.getElementById('admin-gas-url').value.trim();
+  if (!url) { alert('URLを入力してください'); return; }
+  localStorage.setItem(GAS_KEY, url);
+  document.getElementById('admin-url-status').textContent = '✓ 保存しました';
+  document.getElementById('admin-url-status').className = 'url-status ok';
+  loadData();
+}
+
+async function loadData() {
+  const gasUrl = localStorage.getItem(GAS_KEY);
+  if (!gasUrl) return;
+
+  document.getElementById('table-area').innerHTML =
+    '<div class="loading-wrap"><div class="loading-spinner"></div><div style="font-size:13px">データを取得中...</div></div>';
+
+  try {
+    const res = await fetch(gasUrl);
+    const json = await res.json();
+    if (json.status === 'ok') {
+      allRecords = json.data || [];
+      updateStats();
+      renderTable();
+      renderCalendar();
+    } else { throw new Error(json.message); }
+  } catch(e) {
+    document.getElementById('table-area').innerHTML =
+      '<div class="empty-state">データの取得に失敗しました。URLを確認してください。<br><small style="color:var(--text3)">'+e.message+'</small></div>';
+  }
+}
+
+function updateStats() {
+  const todayStr = new Date().toLocaleDateString('ja-JP', {year:'numeric',month:'2-digit',day:'2-digit'});
+  document.getElementById('stat-total').textContent = allRecords.length;
+
+  const todayCount = allRecords.filter(r => {
+    const d = String(r['受付日時'] || '');
+    return d.startsWith(todayStr.replace(/\//g,'/'));
+  }).length;
+  document.getElementById('stat-today').textContent = todayCount;
+
+  const courses = ['ボーカル（オンライン）','ボーカル（対面）','ダンス','ボーカル＆ダンス'];
+  courses.forEach((c, i) => {
+    const count = allRecords.filter(r =>
+      (r['ご検討中のコース'] || r['ご検討・ご希望のコース'] || '') === c
+    ).length;
+    document.getElementById('stat-c' + (i + 1)).textContent = count;
+  });
+}
+
+function renderTable() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const cf = document.getElementById('filter-course').value;
+
+  const df = document.getElementById('filter-date').value; // YYYY-MM-DD
+  document.getElementById('btn-clear-date').style.display = df ? 'inline-flex' : 'none';
+
+  let rows = allRecords.filter(r => {
+    const course = r['ご検討中のコース'] || r['ご検討・ご希望のコース'] || '';
+    const matchSearch = !q || [
+      '受付番号','お名前（漢字）','お名前（フリガナ）',
+      'メールアドレス','ご連絡先','ご住所','面談日時'
+    ].some(k => String(r[k] || '').toLowerCase().includes(q));
+    const matchCourse = !cf || course.includes(cf);
+    // 面談日時フィルター（例: "2026年6月8日" を YYYY-MM-DD に変換して比較）
+    let matchDate = true;
+    if (df) {
+      const mendan = String(r['面談日時'] || '');
+      // 面談日時から年月日を抽出して比較
+      const m = mendan.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+      if (m) {
+        const mDate = `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+        matchDate = mDate === df;
+      } else {
+        matchDate = false;
+      }
+    }
+    return matchSearch && matchCourse && matchDate;
+  });
+
+  rows.sort((a, b) => {
+    const av = String(a[sortKey] || '');
+    const bv = String(b[sortKey] || '');
+    return sortAsc ? av.localeCompare(bv, 'ja') : bv.localeCompare(av, 'ja');
+  });
+
+  if (rows.length === 0) {
+    document.getElementById('table-area').innerHTML =
+      '<div class="empty-state">該当するデータがありません</div>';
+    return;
+  }
+
+  const cols = [
+    { key:'受付番号',         label:'受付番号' },
+    { key:'ステータス',       label:'ステータス' },
+    { key:'生年月日',         label:'生年月日' },
+    { key:'メールアドレス',   label:'メール' },
+    { key:'ご検討中のコース', label:'希望コース' },
+  ];
+
+  const headers = cols.map(c => {
+    const arrow = c.key === sortKey ? (sortAsc ? '▲' : '▼') : '';
+    const cls = c.key === sortKey ? 'sorted' : '';
+    return `<th class="${cls}" onclick="sortBy('${c.key}')">${c.label} ${arrow}</th>`;
+  }).join('') + '<th style="min-width:140px">操作</th>';
+
+  const trs = rows.map(r => {
+    const course = r['ご検討中のコース'] || r['ご検討・ご希望のコース'] || '';
+    const cc = courseClassMap[course] || '';
+    const receipt = r['受付番号'] || '';
+    const idx = allRecords.indexOf(r);
+    const isCancelled = (r['ステータス'] || '') === 'cancelled';
+    const rowStyle = isCancelled ? 'opacity:0.45' : '';
+    const statusLabel = isCancelled ? 'キャンセル' : '予約受付';
+    const statusColor = isCancelled ? 'background:rgba(255,107,107,0.15);color:var(--danger)' : 'background:rgba(176,255,78,0.12);color:var(--accent)';
+    return `<tr style="${rowStyle}">
+      <td onclick="showDetail(${idx})" style="cursor:pointer"><span class="receipt-no">${receipt}</span></td>
+      <td><span style="font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;${statusColor}">${statusLabel}</span></td>
+      <td style="font-size:12px;color:var(--text2)">${r['生年月日'] || ''}</td>
+      <td style="font-size:12px;color:var(--text2)">${r['メールアドレス'] || ''}</td>
+      <td><span class="course-badge ${cc}">${course}</span></td>
+      <td style="white-space:nowrap">
+        ${!isCancelled ? `
+          <button onclick="showDetail(${idx})" style="font-family:inherit;font-size:11px;padding:4px 10px;border-radius:2px;border:none;background:rgba(176,255,78,0.12);color:var(--accent);cursor:pointer;margin-right:4px" onmouseover="this.style.background='rgba(176,255,78,0.25)'" onmouseout="this.style.background='rgba(176,255,78,0.12)'">詳細</button>
+          <button onclick="adminCancel('${receipt}')" style="font-family:inherit;font-size:11px;padding:4px 10px;border-radius:2px;border:none;background:rgba(255,107,107,0.15);color:var(--danger);cursor:pointer" onmouseover="this.style.background='rgba(255,107,107,0.3)'" onmouseout="this.style.background='rgba(255,107,107,0.15)'">キャンセル</button>
+        ` : ''}
+      </td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('table-area').innerHTML = `
+    <div class="table-scroll">
+      <table>
+        <thead><tr>${headers}</tr></thead>
+        <tbody>${trs}</tbody>
+      </table>
+    </div>`;
+}
+
+function sortBy(key) {
+  if (sortKey === key) { sortAsc = !sortAsc; }
+  else { sortKey = key; sortAsc = false; }
+  renderTable();
+}
+
+let currentDetailIdx = -1;
+function showDetail(idx) {
+  currentDetailIdx = idx;
+  const r = allRecords[idx];
+  if (!r) return;
+  document.getElementById('modal-title').textContent = (r['お名前（漢字）'] || '') + ' 様';
+
+  const fields = [
+    { label:'受付番号',         key:'受付番号',         cls:'detail-receipt' },
+    { label:'ステータス',       key:'ステータス' },
+    { label:'受付日時',         key:'受付日時' },
+    { label:'面談日時',         key:'面談日時' },
+    { label:'お名前（漢字）',   key:'お名前（漢字）' },
+    { label:'お名前（フリガナ）',key:'お名前（フリガナ）' },
+    { label:'生年月日',         key:'生年月日' },
+    { label:'ご連絡先',         key:'ご連絡先' },
+    { label:'ご住所',           key:'ご住所' },
+    { label:'メールアドレス',   key:'メールアドレス' },
+    { label:'希望コース',       key:'ご検討中のコース', fallback:'ご検討・ご希望のコース' },
+    { label:'その他',           key:'その他' },
+  ];
+
+  const isCancelled = (r['ステータス'] || '') === 'cancelled';
+  const receipt = r['受付番号'] || '';
+  const slotKey = r['スロットキー'] || '';
+
+  document.getElementById('modal-body').innerHTML = fields.map(f => {
+    const val = r[f.key] || (f.fallback ? r[f.fallback] : '') || '';
+    const cls = f.cls || '';
+    let displayVal = val !== '' ? val : '<span style="color:var(--text3)">—</span>';
+    if (f.key === 'ステータス') {
+      displayVal = val === 'cancelled'
+        ? '<span style="color:var(--danger);font-weight:600">キャンセル済み</span>'
+        : '<span style="color:var(--accent);font-weight:600">予約受付</span>';
+    }
+    return `<div class="detail-row">
+      <div class="detail-label">${f.label}</div>
+      <div class="detail-value ${cls}">${displayVal}</div>
+    </div>`;
+  }).join('') + (!isCancelled ? `
+    <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);display:flex;gap:8px">
+      <button onclick="openAdminChange('${receipt}','${slotKey}')" style="font-family:inherit;flex:1;font-size:11px;font-weight:600;padding:9px 6px;border-radius:2px;border:1px solid rgba(176,255,78,0.3);background:rgba(176,255,78,0.08);color:var(--accent);cursor:pointer" onmouseover="this.style.background='rgba(176,255,78,0.18)'" onmouseout="this.style.background='rgba(176,255,78,0.08)'">日程変更</button>
+      <button onclick="openEditInfo(currentDetailIdx)" style="font-family:inherit;flex:1;font-size:11px;font-weight:600;padding:9px 6px;border-radius:2px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:var(--text);cursor:pointer" onmouseover="this.style.background='rgba(255,255,255,0.07)'" onmouseout="this.style.background='transparent'">情報編集</button>
+      <button onclick="adminCancel('${receipt}');document.getElementById('modal').classList.remove('open')" style="font-family:inherit;flex:1;font-size:11px;font-weight:600;padding:9px 6px;border-radius:2px;border:none;background:rgba(255,107,107,0.15);color:var(--danger);cursor:pointer" onmouseover="this.style.background='rgba(255,107,107,0.25)'" onmouseout="this.style.background='rgba(255,107,107,0.15)'">キャンセル</button>
+    </div>` : '');
+
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal'))
+    document.getElementById('modal').classList.remove('open');
+}
+
+async function adminCancel(receiptNo) {
+  if (!confirm(`受付番号 ${receiptNo} をキャンセルしますか？\nこの操作は取り消せません。`)) return;
+  const gasUrl = localStorage.getItem(GAS_KEY);
+  if (!gasUrl) { alert('GAS URLが設定されていません'); return; }
+  try {
+    const fd = new FormData();
+    fd.append('data', JSON.stringify({ action: 'cancel', receiptNo: receiptNo }));
+    await fetch(gasUrl, { method: 'POST', body: fd, mode: 'no-cors' });
+    alert('キャンセルしました');
+    loadData();
+  } catch(e) {
+    alert('通信エラーが発生しました: ' + e.message);
+  }
+}
+
+function clearDateFilter() {
+  document.getElementById('filter-date').value = '';
+  document.getElementById('btn-clear-date').style.display = 'none';
+  renderTable();
+}
+
+function downloadCSV() {
+  if (!allRecords.length) { alert('データがありません'); return; }
+  const headers = [
+    '受付番号','受付日時','お名前（漢字）','お名前（フリガナ）',
+    '生年月日','ご連絡先','ご住所','メールアドレス',
+    'ご検討中のコース','面談日時','その他'
+  ];
+  const BOM = '\uFEFF';
+  const rows = allRecords.map(r =>
+    headers.map(h => '"' + String(r[h] || '').replace(/"/g, '""') + '"').join(',')
+  );
+  const csv = BOM + [headers.join(','), ...rows].join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '予約一覧_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+init();
+
+// ===== 管理者用日程変更 =====
+let adminChangeReceiptNo = '';
+let adminChangeSlotKey   = '';
+
+function openAdminChange(receiptNo, slotKey) {
+  adminChangeReceiptNo = receiptNo;
+  adminChangeSlotKey   = slotKey;
+  document.getElementById('admin-new-datetime').value = '';
+  document.getElementById('admin-change-reason').value = '';
+  document.getElementById('admin-change-error').style.display = 'none';
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('admin-change-modal').style.display = 'flex';
+}
+
+async function executeAdminChange() {
+  const dt     = document.getElementById('admin-new-datetime').value;
+  const reason = document.getElementById('admin-change-reason').value.trim();
+  const errEl  = document.getElementById('admin-change-error');
+  errEl.style.display = 'none';
+
+  if (!dt) { errEl.textContent = '新しい面談日時を入力してください'; errEl.style.display = 'block'; return; }
+
+  const d = new Date(dt);
+  const DAYS = ['日','月','火','水','木','金','土'];
+  const yy = d.getFullYear();
+  const mo = d.getMonth()+1;
+  const dd = d.getDate();
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mm = String(d.getMinutes()).padStart(2,'0');
+  const newMendan = `${yy}年${mo}月${dd}日（${DAYS[d.getDay()]}） ${hh}:${mm}〜`;
+  const newSlotKey = `${yy}-${String(mo).padStart(2,'0')}-${String(dd).padStart(2,'0')}_${hh}:${mm}`;
+
+  const btn = document.getElementById('admin-change-exec-btn');
+  btn.textContent = '処理中...'; btn.disabled = true;
+
+  try {
+    const gasUrl = localStorage.getItem('gasUrl');
+    const fd2 = new FormData();
+    fd2.append('data', JSON.stringify({
+      action: 'adminChange',
+      receiptNo: adminChangeReceiptNo,
+      oldSlotKey: adminChangeSlotKey,
+      newSlot: newSlotKey,
+      newMendan: newMendan,
+      reason: reason
+    }));
+    await fetch(gasUrl, { method: 'POST', body: fd2, mode: 'no-cors' });
+    document.getElementById('admin-change-modal').style.display = 'none';
+    alert(`日程を変更しました。\n新しい面談日時：${newMendan}`);
+    loadData();
+  } catch(e) {
+    errEl.textContent = '通信エラーが発生しました';
+    errEl.style.display = 'block';
+  }
+  btn.textContent = '変更を確定する'; btn.disabled = false;
+}
+
+// ===== 月別カレンダー =====
+let calCursor = new Date();
+calCursor.setDate(1);
+
+function calToday() { calCursor = new Date(); calCursor.setDate(1); renderCalendar(); }
+function calPrev()  { calCursor.setMonth(calCursor.getMonth()-1); renderCalendar(); }
+function calNext()  { calCursor.setMonth(calCursor.getMonth()+1); renderCalendar(); }
+
+function renderCalendar() {
+  const y  = calCursor.getFullYear();
+  const mo = calCursor.getMonth();
+  document.getElementById('cal-month-label').textContent = `${y}年 ${mo+1}月`;
+
+  const DAYS = ['日','月','火','水','木','金','土'];
+  const first = new Date(y, mo, 1);
+  const last  = new Date(y, mo+1, 0);
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  // 月のデータ集計
+  const dayCounts = {}; // { "2026-06-08": { active:2, cancelled:1 } }
+  allRecords.forEach(r => {
+    const mendan = String(r['面談日時'] || '');
+    const m = mendan.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+    if (!m) return;
+    const key = `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+    if (!dayCounts[key]) dayCounts[key] = { active: 0, cancelled: 0 };
+    if ((r['ステータス'] || 'active') === 'cancelled') dayCounts[key].cancelled++;
+    else dayCounts[key].active++;
+  });
+
+  let html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px">';
+  DAYS.forEach((d,i) => {
+    const col = i===0?'color:rgba(255,100,100,0.7)':i===6?'color:rgba(100,170,255,0.7)':'color:var(--text3)';
+    html += `<div style="text-align:center;font-size:10px;font-weight:600;${col};padding:4px 0 6px;letter-spacing:0.04em">${d}</div>`;
+  });
+
+  // 前月の空白
+  for (let i = 0; i < first.getDay(); i++) {
+    html += '<div style="min-height:52px;background:rgba(255,255,255,0.02);border-radius:2px;opacity:0.3"></div>';
+  }
+
+  for (let d = 1; d <= last.getDate(); d++) {
+    const dt  = new Date(y, mo, d);
+    const key = `${y}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const cnt = dayCounts[key] || { active:0, cancelled:0 };
+    const isToday = dt.toDateString() === today.toDateString();
+    const dow = dt.getDay();
+    const isSun = dow === 0, isSat = dow === 6;
+
+    let bg = 'background:var(--surface2)';
+    let border = 'border:1px solid var(--border)';
+    if (cnt.active > 0) { bg = 'background:rgba(176,255,78,0.1)'; border = 'border:1px solid rgba(176,255,78,0.3)'; }
+    if (cnt.cancelled > 0 && cnt.active === 0) { bg = 'background:rgba(255,107,107,0.06)'; border = 'border:1px solid rgba(255,107,107,0.2)'; }
+    if (isToday) border = 'border:1.5px solid #b0ff4e';
+
+    const dateColor = isSun ? 'color:rgba(255,100,100,0.8)' : isSat ? 'color:rgba(100,170,255,0.8)' : isToday ? 'color:#b0ff4e;font-weight:700' : 'color:var(--text2)';
+    const badge = cnt.active > 0
+      ? `<div style="margin-top:3px;font-size:13px;font-weight:700;color:#b0ff4e;text-align:center">${cnt.active}</div>`
+      : '';
+    const cancelBadge = cnt.cancelled > 0
+      ? `<div style="font-size:9px;color:var(--danger);text-align:center">×${cnt.cancelled}</div>`
+      : '';
+    const click = cnt.active > 0
+      ? `onclick="filterByCalDay('${key}')" style="cursor:pointer"`
+      : '';
+
+    html += `<div ${click} style="min-height:52px;${bg};${border};border-radius:2px;padding:5px 4px;transition:opacity 0.15s" ${cnt.active>0?'onmouseover="this.style.opacity=0.8" onmouseout="this.style.opacity=1"':''}>
+      <div style="font-size:12px;${dateColor}">${d}</div>
+      ${badge}${cancelBadge}
+    </div>`;
+  }
+
+  const rem = (7 - (last.getDay()+1)%7) % 7;
+  for (let i = 0; i < rem; i++) {
+    html += '<div style="min-height:52px;background:rgba(255,255,255,0.02);border-radius:2px;opacity:0.3"></div>';
+  }
+  html += '</div>';
+  document.getElementById('admin-calendar').innerHTML = html;
+}
+
+function filterByCalDay(dateKey) {
+  // 日付をYYYY-MM-DDからdate input形式に変換してフィルター適用
+  document.getElementById('filter-date').value = dateKey;
+  renderTable();
+  // テーブルまでスクロール
+  document.querySelector('.toolbar').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ===== 予約者情報編集 =====
+let editInfoIdx = -1;
+
+function openEditInfo(idx) {
+  editInfoIdx = idx;
+  const r = allRecords[idx];
+  if (!r) return;
+  document.getElementById('modal').classList.remove('open');
+
+  const editFields = [
+    { label:'お名前（漢字）',   key:'お名前（漢字）',   type:'text' },
+    { label:'お名前（フリガナ）',key:'お名前（フリガナ）',type:'text' },
+    { label:'生年月日',         key:'生年月日',         type:'text', placeholder:'例：2000/01/01' },
+    { label:'ご連絡先',         key:'ご連絡先',         type:'tel' },
+    { label:'ご住所',           key:'ご住所',           type:'text' },
+    { label:'メールアドレス',   key:'メールアドレス',   type:'email' },
+    { label:'希望コース',       key:'ご検討中のコース', type:'text' },
+    { label:'その他',           key:'その他',           type:'text' },
+  ];
+
+  const inputStyle = 'width:100%;padding:9px 12px;font-size:13px;font-family:inherit;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:2px;outline:none;margin-top:5px;box-sizing:border-box';
+
+  document.getElementById('edit-info-fields').innerHTML = editFields.map(f => `
+    <div style="margin-bottom:1rem">
+      <label style="font-size:11px;font-weight:500;color:var(--text2);letter-spacing:0.04em">${f.label}</label>
+      <input type="${f.type}" id="edit-field-${f.key}" value="${(r[f.key]||'').toString().replace(/"/g,'&quot;')}"
+        placeholder="${f.placeholder||''}" style="${inputStyle}">
+    </div>`).join('');
+
+  document.getElementById('edit-info-error').style.display = 'none';
+  document.getElementById('edit-info-modal').style.display = 'flex';
+}
+
+async function saveEditInfo() {
+  const r = allRecords[editInfoIdx];
+  if (!r) return;
+  const gasUrl = localStorage.getItem('gasUrl');
+  const receiptNo = r['受付番号'] || '';
+
+  const editFields = ['お名前（漢字）','お名前（フリガナ）','生年月日','ご連絡先','ご住所','メールアドレス','ご検討中のコース','その他'];
+  const updates = {};
+  editFields.forEach(key => {
+    const el = document.getElementById(`edit-field-${key}`);
+    if (el) updates[key] = el.value.trim();
+  });
+
+  const btn = document.getElementById('edit-save-btn');
+  btn.textContent = '保存中...'; btn.disabled = true;
+
+  try {
+    const fd = new FormData();
+    fd.append('data', JSON.stringify({ action: 'editInfo', receiptNo: receiptNo, updates: updates }));
+    await fetch(gasUrl, { method: 'POST', body: fd, mode: 'no-cors' });
+    document.getElementById('edit-info-modal').style.display = 'none';
+    alert('情報を更新しました');
+    loadData();
+  } catch(e) {
+    document.getElementById('edit-info-error').textContent = '通信エラーが発生しました';
+    document.getElementById('edit-info-error').style.display = 'block';
+  }
+  btn.textContent = '保存する'; btn.disabled = false;
+}
+
+// ===== 不可日時設定 =====
+let blockedSlots = [];
+let blockTab = 'day';
+
+function setBlockTab(tab) {
+  blockTab = tab;
+  document.getElementById('block-panel-day').style.display  = tab==='day'  ? 'block' : 'none';
+  document.getElementById('block-panel-slot').style.display = tab==='slot' ? 'block' : 'none';
+  document.getElementById('block-tab-day').style.background  = tab==='day'  ? '#b0ff4e' : 'var(--surface2)';
+  document.getElementById('block-tab-day').style.color       = tab==='day'  ? '#131315' : 'var(--text2)';
+  document.getElementById('block-tab-slot').style.background = tab==='slot' ? '#b0ff4e' : 'var(--surface2)';
+  document.getElementById('block-tab-slot').style.color      = tab==='slot' ? '#131315' : 'var(--text2)';
+}
+
+function initBlockTimeSelect() {
+  const sel = document.getElementById('block-slot-time');
+  if (!sel) return;
+  sel.innerHTML = '';
+  for (let h = 16; h <= 20; h++) {
+    ['00','30'].forEach(m => {
+      const t = `${h}:${m}`;
+      sel.innerHTML += `<option value="${t}">${t}</option>`;
+    });
+  }
+  sel.innerHTML += '<option value="21:00">21:00</option>';
+}
+
+async function loadBlockedSlots() {
+  const gasUrl = localStorage.getItem('gasUrl');
+  if (!gasUrl) return;
+  try {
+    const res  = await fetch(`${gasUrl}?action=blockedSlots`);
+    const json = await res.json();
+    if (json.status === 'ok') {
+      blockedSlots = json.data || [];
+      renderBlockedList();
+    }
+  } catch(e) { console.warn('不可日時取得エラー', e); }
+}
+
+function renderBlockedList() {
+  const container = document.getElementById('blocked-list');
+  if (blockedSlots.length === 0) {
+    container.innerHTML = '<div style="font-size:12px;color:var(--text3);text-align:center;padding:1rem">設定なし</div>';
+    return;
+  }
+  container.innerHTML = blockedSlots.map((b, i) => {
+    const isDay  = b.type === 'day';
+    const label  = isDay ? `${b.date}　終日` : `${b.date}　${b.time}`;
+    const reason = b.reason ? `　<span style="color:var(--text3);font-size:11px">${b.reason}</span>` : '';
+    const badge  = isDay
+      ? '<span style="font-size:10px;background:rgba(255,179,71,0.15);color:#ffb347;padding:2px 8px;border-radius:99px;margin-right:6px">終日</span>'
+      : '<span style="font-size:10px;background:rgba(100,170,255,0.15);color:rgba(100,170,255,0.9);padding:2px 8px;border-radius:99px;margin-right:6px">時間帯</span>';
+    return `<div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:2px;padding:8px 12px;font-size:13px;color:var(--text)">
+      <div>${badge}${label}${reason}</div>
+      <button onclick="removeBlockedSlot(${i})" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:0 4px;line-height:1" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--text3)'">×</button>
+    </div>`;
+  }).join('');
+}
+
+async function addBlockedDay() {
+  const date   = document.getElementById('block-day-input').value;
+  const reason = document.getElementById('block-day-reason').value.trim();
+  if (!date) { alert('日付を選択してください'); return; }
+  await saveBlockedSlot({ type: 'day', date: date, reason: reason });
+  document.getElementById('block-day-input').value  = '';
+  document.getElementById('block-day-reason').value = '';
+}
+
+async function addBlockedSlot() {
+  const date   = document.getElementById('block-slot-date').value;
+  const time   = document.getElementById('block-slot-time').value;
+  const reason = document.getElementById('block-slot-reason').value.trim();
+  if (!date) { alert('日付を選択してください'); return; }
+  await saveBlockedSlot({ type: 'slot', date: date, time: time, reason: reason });
+  document.getElementById('block-slot-date').value  = '';
+  document.getElementById('block-slot-reason').value = '';
+}
+
+async function saveBlockedSlot(entry) {
+  const gasUrl = localStorage.getItem('gasUrl');
+  try {
+    const fd = new FormData();
+    fd.append('data', JSON.stringify({ action: 'addBlocked', entry: entry }));
+    await fetch(gasUrl, { method: 'POST', body: fd, mode: 'no-cors' });
+    blockedSlots.push(entry);
+    renderBlockedList();
+  } catch(e) { alert('エラーが発生しました'); }
+}
+
+async function removeBlockedSlot(idx) {
+  if (!confirm('この設定を削除しますか？')) return;
+  const gasUrl = localStorage.getItem('gasUrl');
+  const entry  = blockedSlots[idx];
+  try {
+    const fd = new FormData();
+    fd.append('data', JSON.stringify({ action: 'removeBlocked', entry: entry }));
+    await fetch(gasUrl, { method: 'POST', body: fd, mode: 'no-cors' });
+    blockedSlots.splice(idx, 1);
+    renderBlockedList();
+  } catch(e) { alert('エラーが発生しました'); }
+}
+
+</script>
+
+<!-- 管理者用日程変更モーダル -->
+<div id="admin-change-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:200;align-items:center;justify-content:center;padding:1rem">
+  <div style="background:#1a1a2e;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:1.75rem;width:100%;max-width:420px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
+      <span style="font-size:14px;font-weight:600;color:#f0eff8">日程変更</span>
+      <button onclick="document.getElementById('admin-change-modal').style.display='none'" style="background:none;border:none;color:rgba(255,255,255,0.4);cursor:pointer;font-size:20px">✕</button>
+    </div>
+    <div style="margin-bottom:1rem">
+      <label style="display:block;font-size:11px;font-weight:500;color:rgba(255,255,255,0.5);letter-spacing:0.06em;margin-bottom:6px">新しい面談日時</label>
+      <input type="datetime-local" id="admin-new-datetime"
+        style="width:100%;padding:10px 13px;font-size:13px;font-family:inherit;background:rgba(15,15,17,0.8);color:#f0eff8;border:1px solid rgba(255,255,255,0.1);border-radius:2px;outline:none;color-scheme:dark">
+    </div>
+    <div style="margin-bottom:1.25rem">
+      <label style="display:block;font-size:11px;font-weight:500;color:rgba(255,255,255,0.5);letter-spacing:0.06em;margin-bottom:6px">変更理由（メールに記載）</label>
+      <textarea id="admin-change-reason" placeholder="例：担当者都合により日程を変更いたします"
+        style="width:100%;padding:10px 13px;font-size:13px;font-family:inherit;background:rgba(15,15,17,0.8);color:#f0eff8;border:1px solid rgba(255,255,255,0.1);border-radius:2px;outline:none;resize:vertical;min-height:70px;line-height:1.6"></textarea>
+    </div>
+    <div id="admin-change-error" style="font-size:12px;color:#ff6b6b;margin-bottom:8px;display:none"></div>
+    <div style="display:flex;gap:8px">
+      <button onclick="document.getElementById('admin-change-modal').style.display='none'" style="font-family:inherit;flex:1;font-size:12px;font-weight:600;padding:10px;border-radius:2px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:rgba(255,255,255,0.5);cursor:pointer">キャンセル</button>
+      <button onclick="executeAdminChange()" style="font-family:inherit;flex:1;font-size:12px;font-weight:700;padding:10px;border-radius:2px;border:none;background:#ffffff;color:#131315;cursor:pointer" onmouseover="this.style.background='#b0ff4e'" onmouseout="this.style.background='#ffffff'" id="admin-change-exec-btn">変更を確定する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 予約者情報編集モーダル -->
+<div id="edit-info-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:300;align-items:center;justify-content:center;padding:1rem">
+  <div style="background:#1a1a2e;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:1.75rem;width:100%;max-width:480px;max-height:90vh;overflow-y:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
+      <span style="font-size:14px;font-weight:600;color:#f0eff8">予約者情報を編集</span>
+      <button onclick="document.getElementById('edit-info-modal').style.display='none'" style="background:none;border:none;color:rgba(255,255,255,0.4);cursor:pointer;font-size:20px">✕</button>
+    </div>
+    <div id="edit-info-fields"></div>
+    <div id="edit-info-error" style="font-size:12px;color:#ff6b6b;margin-top:8px;display:none"></div>
+    <div style="display:flex;gap:8px;margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid rgba(255,255,255,0.07)">
+      <button onclick="document.getElementById('edit-info-modal').style.display='none'" style="font-family:inherit;flex:1;font-size:12px;font-weight:600;padding:10px;border-radius:2px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:rgba(255,255,255,0.5);cursor:pointer">キャンセル</button>
+      <button onclick="saveEditInfo()" style="font-family:inherit;flex:1;font-size:12px;font-weight:700;padding:10px;border-radius:2px;border:none;background:#ffffff;color:#131315;cursor:pointer" onmouseover="this.style.background='#b0ff4e'" onmouseout="this.style.background='#ffffff'" id="edit-save-btn">保存する</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
